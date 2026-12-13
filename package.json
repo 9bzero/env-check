@@ -1,0 +1,47 @@
+{
+  "name": "env-check",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI and library that validates .env against .env.example: missing/extra/empty keys, duplicates, placeholders, secrets committed in the template, and type hints (url/port/boolean/number/enum).",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "import": "./src/index.js",
+      "default": "./src/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "env-check": "./src/cli.js"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "author": "9bzero",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/9bzero/env-check.git"
+  },
+  "keywords": [
+    "dotenv",
+    "env",
+    "environment-variables",
+    "validation",
+    "cli",
+    "ci",
+    "config",
+    "secrets"
+  ]
+}
