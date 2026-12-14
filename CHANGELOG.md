@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- LLM config validation (`--llm`, `checkLlmConfig()`,
+  `checkEnv({ llm: true })`): local, format-only checks of provider
+  key presence/shape (incl. wrong-provider key shapes), model,
+  base-url, temperature and max-tokens sanity. Never calls a provider
+  and never prints a value.
+
 ## 0.2.0
 
 - New `uuid` and `semver` types for comment hints (`# type: uuid`,

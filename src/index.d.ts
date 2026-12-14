@@ -51,6 +51,7 @@ export interface CheckResult {
   missing: string[];
   extra: string[];
   empty: string[];
+  llm?: { providers: string[] };
   summary: {
     errors: number;
     warnings: number;
@@ -71,6 +72,8 @@ export interface CheckOptions {
   optional?: string[];
   ignore?: string[];
   types?: Record<string, string>;
+  /** Also run checkLlmConfig() over the env side and merge its issues. */
+  llm?: boolean;
 }
 
 export declare function parseEnv(text: string): ParsedEnv;
@@ -87,3 +90,18 @@ export declare function secretReason(key: string, value: string): string | null;
 export declare function checkEnv(opts?: CheckOptions): CheckResult;
 export declare function exitCodeFor(result: CheckResult): 0 | 1;
 export declare function formatReport(result: CheckResult, opts?: { color?: boolean }): string;
+
+export interface LlmCheckResult {
+  ok: boolean;
+  /** Provider ids with a present, well-shaped key (format check only). */
+  providers: string[];
+  issues: Issue[];
+}
+/**
+ * Format-only LLM config validation: provider key presence/shape,
+ * model/base-url/temperature/max-tokens sanity. Never calls a provider
+ * and never includes a value in a message.
+ */
+export declare function checkLlmConfig(
+  input?: string | Record<string, string> | ParsedEnv,
+): LlmCheckResult;

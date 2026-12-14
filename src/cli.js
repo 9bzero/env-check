@@ -13,6 +13,7 @@ Options:
   --example <path>    template file            (default: .env.example)
   --json              print the full result as JSON
   --strict            warnings also fail (exit 1)
+  --llm               also validate LLM provider config (key presence/format only, values never printed)
   --allow-extra       do not warn about keys missing from the template
   --allow-empty <k>   key may be present but empty (repeatable, comma list ok)
   --optional <k>      key may be missing or empty (repeatable, comma list ok)
@@ -46,7 +47,7 @@ function fail(message) {
 function parseArgs(argv) {
   const opts = {
     env: '.env', example: '.env.example', json: false, strict: false,
-    allowExtra: false, quiet: false, allowEmpty: [], optional: [], ignore: [], types: {},
+    allowExtra: false, quiet: false, llm: false, allowEmpty: [], optional: [], ignore: [], types: {},
   };
   const positional = [];
   const listFlags = { '--allow-empty': 'allowEmpty', '--optional': 'optional', '--ignore': 'ignore' };
@@ -72,6 +73,7 @@ function parseArgs(argv) {
       case '--example': opts.example = takeValue(); break;
       case '--json': opts.json = true; break;
       case '--strict': opts.strict = true; break;
+      case '--llm': opts.llm = true; break;
       case '--allow-extra': opts.allowExtra = true; break;
       case '--quiet': opts.quiet = true; break;
       case '--type': {
@@ -119,6 +121,7 @@ const result = checkEnv({
   optional: opts.optional,
   ignore: opts.ignore,
   types: opts.types,
+  llm: opts.llm,
 });
 
 if (opts.json) {

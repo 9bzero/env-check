@@ -58,6 +58,26 @@ $ env-check
 | `extra-key` | warning | In `.env` but not documented in the template |
 | `duplicate-key` | warning | Defined more than once (only the last value is used) |
 | `invalid-line` / `invalid-key` / `unterminated-quote` | error | Malformed lines in either file |
+| `llm-*` (with `--llm`) | error/warning | LLM provider config: key presence/format, wrong-provider key shape, model/base-url/temperature/max-tokens sanity (see below) |
+
+### LLM config (`--llm`)
+
+`env-check --llm` (library: `checkLlmConfig(env)`, or `checkEnv({ llm: true })`)
+validates LLM provider configuration **locally, by presence and format
+only**. It never calls a provider, never verifies a key is live, and
+never prints a value — messages carry key names and expected shapes
+(`sk-ant-…`) only, so reports stay safe for CI logs.
+
+- Known provider keys (OpenAI, Anthropic, Gemini/Google, Groq,
+  OpenRouter, Hugging Face, Replicate, xAI, DeepSeek, Mistral, Cohere,
+  Azure OpenAI): empty, placeholder, malformed shape, or a
+  wrong-provider shape pasted into the wrong variable
+  (`llm-key-wrong-provider`).
+- `*_MODEL` empty/placeholder/whitespace; `*_BASE_URL` must be a URL,
+  https unless localhost, with no embedded credentials;
+  `*_TEMPERATURE` in [0, 2]; `*_MAX_TOKENS` a positive integer.
+- A well-shaped key may still be revoked or out of quota — format is
+  all this can know.
 
 ## Types
 

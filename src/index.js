@@ -506,6 +506,14 @@ export function checkEnv(opts = {}) {
     }
   }
 
+  let llm = null;
+  if (opts.llm) {
+    llm = checkLlmConfig(env);
+    for (const issue of llm.issues) {
+      if (!ignore.has(issue.key)) issues.push({ ...issue, source: 'env' });
+    }
+  }
+
   const errors = issues.filter((i) => i.severity === 'error').length;
   const warnings = issues.length - errors;
   return {
@@ -513,6 +521,7 @@ export function checkEnv(opts = {}) {
     strict,
     issues,
     missing,
+    ...(llm ? { llm: { providers: llm.providers } } : {}),
     extra,
     empty,
     summary: {
@@ -550,4 +559,166 @@ export function formatReport(result, { color = false } = {}) {
 
 function issues0(result) {
   return result.issues.length === 0;
+}
+
+// ---------------------------------------------------------- LLM config
+//
+// Local, format-only validation of LLM provider configuration. Nothing
+// here calls a provider, verifies a key is live, or prints a value:
+// messages carry key names and expected shapes only, so reports stay
+// safe for CI logs. A passing key is merely *shaped* like that
+// provider's keys — it may still be revoked, out of quota, or fake.
+
+const LLM_PROVIDERS = [
+  { id: 'openai', label: 'OpenAI', keys: ['OPENAI_API_KEY'],
+    shape: /^sk-(proj-)?(?!ant-|or-)[A-Za-z0-9_-]{20,}$/, shapeLabel: 'sk-… / sk-proj-…' },
+  { id: 'anthropic', label: 'Anthropic', keys: ['ANTHROPIC_API_KEY'],
+    shape: /^sk-ant-[A-Za-z0-9_-]{20,}$/, shapeLabel: 'sk-ant-…' },
+  { id: 'google', label: 'Google AI / Gemini',
+    keys: ['GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY'],
+    shape: /^AIza[A-Za-z0-9_-]{20,}$/, shapeLabel: 'AIza…' },
+  { id: 'groq', label: 'Groq', keys: ['GROQ_API_KEY'],
+    shape: /^gsk_[A-Za-z0-9_-]{20,}$/, shapeLabel: 'gsk_…' },
+  { id: 'openrouter', label: 'OpenRouter', keys: ['OPENROUTER_API_KEY'],
+    shape: /^sk-or-[A-Za-z0-9_-]{20,}$/, shapeLabel: 'sk-or-…' },
+  { id: 'huggingface', label: 'Hugging Face',
+    keys: ['HF_TOKEN', 'HUGGINGFACE_API_KEY', 'HUGGING_FACE_HUB_TOKEN'],
+    shape: /^hf_[A-Za-z0-9_-]{20,}$/, shapeLabel: 'hf_…' },
+  { id: 'replicate', label: 'Replicate', keys: ['REPLICATE_API_TOKEN'],
+    shape: /^r8_[A-Za-z0-9_-]{20,}$/, shapeLabel: 'r8_…' },
+  { id: 'xai', label: 'xAI', keys: ['XAI_API_KEY'],
+    shape: /^xai-[A-Za-z0-9_-]{20,}$/, shapeLabel: 'xai-…' },
+  { id: 'deepseek', label: 'DeepSeek', keys: ['DEEPSEEK_API_KEY'],
+    shape: /^sk-[A-Za-z0-9_-]{20,}$/, shapeLabel: 'sk-…' },
+  // Providers without a distinctive public prefix: presence/length only.
+  { id: 'mistral', label: 'Mistral', keys: ['MISTRAL_API_KEY'], shape: null },
+  { id: 'cohere', label: 'Cohere', keys: ['COHERE_API_KEY'], shape: null },
+  { id: 'azure-openai', label: 'Azure OpenAI', keys: ['AZURE_OPENAI_API_KEY'], shape: null },
+];
+
+function llmProviderForKey(key) {
+  return LLM_PROVIDERS.find((p) => p.keys.includes(key)) ?? null;
+}
+
+/** Which provider's key shape does this value match? (Shape only.) */
+function llmShapeOwner(value) {
+  // Distinctive prefixes first so sk-ant-/sk-or- are not read as OpenAI.
+  const ordered = [...LLM_PROVIDERS].sort(
+    (a, b) => (b.shapeLabel?.length ?? 0) - (a.shapeLabel?.length ?? 0));
+  for (const p of ordered) {
+    if (p.shape && p.shape.test(value)) return p;
+  }
+  return null;
+}
+
+/**
+ * Validate LLM-related variables in an env object / env text / parsed env.
+ *
+ * Checks, without ever including a value in a message:
+ * - known provider keys: present-but-empty, placeholder, wrong-provider
+ *   shape (e.g. an Anthropic-shaped key in OPENAI_API_KEY), malformed shape
+ * - `*_MODEL` / `LLM_MODEL`: empty or placeholder
+ * - `*_BASE_URL` / `*_API_BASE` for LLM-ish prefixes: must be a URL,
+ *   https unless localhost
+ * - `*_TEMPERATURE`: number in [0, 2]; `*_MAX_TOKENS`: positive integer
+ * - a model/base-url configured with no provider key present at all
+ *
+ * @returns {{ok:boolean, providers:string[], issues:object[]}}
+ *   providers = provider ids with a present, well-shaped key.
+ */
+export function checkLlmConfig(input = {}) {
+  const env = toParsed(input, 'env');
+  const values = env.values;
+  const issues = [];
+  const add = (severity, code, key, message) =>
+    issues.push({ severity, code, ...(key ? { key } : {}), message });
+  const providers = [];
+  let anyLlmSetting = false;
+
+  for (const [key, raw] of Object.entries(values)) {
+    const value = String(raw ?? '').trim();
+    const provider = llmProviderForKey(key);
+    if (provider) {
+      anyLlmSetting = true;
+      if (value === '') {
+        add('warning', 'llm-key-empty', key,
+          `${key} is present but empty; ${provider.label} calls will fail until it is set (or remove the key).`);
+        continue;
+      }
+      if (isPlaceholder(value)) {
+        add('error', 'llm-key-placeholder', key,
+          `${key} still contains a placeholder value. Set a real ${provider.label} key in .env (never commit it).`);
+        continue;
+      }
+      const owner = llmShapeOwner(value);
+      if (owner && owner.id !== provider.id && provider.shape) {
+        add('error', 'llm-key-wrong-provider', key,
+          `${key} holds a value shaped like a ${owner.label} key (${owner.shapeLabel}), not a ${provider.label} key (${provider.shapeLabel}). It was probably pasted into the wrong variable.`);
+        continue;
+      }
+      if (provider.shape && !provider.shape.test(value)) {
+        add('warning', 'llm-key-shape', key,
+          `${key} does not match the usual ${provider.label} key shape (${provider.shapeLabel}). Format check only — if your provider issued a different format, ignore this.`);
+        continue;
+      }
+      if (!provider.shape && value.length < 16) {
+        add('warning', 'llm-key-shape', key,
+          `${key} looks too short for a ${provider.label} key. Format check only; the value is never printed.`);
+        continue;
+      }
+      providers.push(provider.id);
+      continue;
+    }
+
+    if (/(_MODEL$|^LLM_MODEL$)/.test(key) && /(LLM|OPENAI|ANTHROPIC|GEMINI|GOOGLE|GROQ|MISTRAL|COHERE|AZURE|MODEL)/.test(key)) {
+      anyLlmSetting = true;
+      if (value === '' || isPlaceholder(value)) {
+        add('error', 'llm-model-missing', key,
+          `${key} is ${value === '' ? 'empty' : 'a placeholder'}; set the model id your provider expects.`);
+      } else if (/\s/.test(value)) {
+        add('warning', 'llm-model-shape', key,
+          `${key} contains whitespace; model ids normally have none — check for a pasted label or trailing comment.`);
+      }
+    }
+    if (/(BASE_URL|API_BASE|ENDPOINT)$/.test(key) && /(LLM|OPENAI|ANTHROPIC|GEMINI|GOOGLE|GROQ|MISTRAL|COHERE|AZURE|AI)/.test(key)) {
+      anyLlmSetting = true;
+      let url = null;
+      try { url = new URL(value); } catch { /* handled below */ }
+      if (!url) {
+        add('error', 'llm-base-url', key, `${key} is not a valid URL with a scheme (e.g. https://api.example.com/v1).`);
+      } else if (url.protocol !== 'https:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(url.hostname)) {
+        add('warning', 'llm-base-url-insecure', key,
+          `${key} uses ${url.protocol}// for a non-localhost host; API keys would travel unencrypted. Use https.`);
+      }
+      if (url && (url.username || url.password)) {
+        add('error', 'llm-base-url-credentials', key,
+          `${key} embeds credentials in the URL. Move them to a dedicated key variable.`);
+      }
+    }
+    if (/_TEMPERATURE$/.test(key) || key === 'LLM_TEMPERATURE') {
+      anyLlmSetting = true;
+      const n = Number(value);
+      if (value === '' || !Number.isFinite(n) || n < 0 || n > 2) {
+        add('error', 'llm-temperature', key,
+          `${key} must be a number between 0 and 2 (most providers accept that range).`);
+      }
+    }
+    if (/_MAX_(OUTPUT_)?TOKENS$/.test(key) || key === 'LLM_MAX_TOKENS') {
+      anyLlmSetting = true;
+      if (!/^\d+$/.test(value) || Number(value) <= 0) {
+        add('error', 'llm-max-tokens', key, `${key} must be a positive integer.`);
+      }
+    }
+  }
+
+  if (anyLlmSetting && providers.length === 0 &&
+      !issues.some((i) => i.code.startsWith('llm-key'))) {
+    add('warning', 'llm-no-provider-key', null,
+      'LLM settings are configured but no known provider API key is present. If you use a local/self-hosted endpoint, ignore this.');
+  }
+  return {
+    ok: !issues.some((i) => i.severity === 'error'),
+    providers,
+    issues,
+  };
 }
