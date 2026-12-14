@@ -147,6 +147,8 @@ function parseValue(rest) {
  *   # type: url
  *   # @type port
  *   # type: enum(dev,staging,prod)
+ *   # type: uuid
+ *   # type: semver
  *   # type: number min=1 max=100
  *   # optional
  *   # required=false
@@ -175,12 +177,22 @@ export function parseHints(comments) {
 }
 
 function normalizeType(t) {
-  const map = { bool: 'boolean', int: 'integer', uri: 'url', str: 'string' };
+  const map = { bool: 'boolean', int: 'integer', uri: 'url', str: 'string', guid: 'uuid' };
   const lower = String(t).toLowerCase();
   return map[lower] ?? lower;
 }
 
 const BOOLEAN_VALUES = new Set(['true', 'false', '1', '0', 'yes', 'no', 'on', 'off']);
+
+// Canonical hyphenated UUID (8-4-4-4-12 hex, either case). Version and
+// variant nibbles are not enforced, so the nil UUID and UUIDs from any
+// version pass — this checks shape, not provenance.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Semantic Versioning 2.0.0 (semver.org): MAJOR.MINOR.PATCH with optional
+// pre-release and build metadata. No leading zeroes in numeric parts, and
+// no "v" prefix — that is a tag convention, not part of the version.
+const SEMVER_RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 
 /**
  * Infer the expected type of a key: explicit comment hint first, then
@@ -200,9 +212,14 @@ export function inferType(key, exampleValue = '', hints = {}) {
   }
   if (/_(MS|SECONDS|MINUTES|HOURS|DAYS|RATIO|RATE|PERCENT)$/.test(k)) return { type: 'number', source: 'name' };
   if (/_EMAIL$/.test(k) || k === 'EMAIL') return { type: 'email', source: 'name' };
+  if (/(^|_)(UUID|GUID)$/.test(k)) return { type: 'uuid', source: 'name' };
+  // No *_VERSION name rule: API_VERSION=v2 and friends are common, so a
+  // version is only inferred from an example value that is a full SemVer.
 
   const v = String(exampleValue).trim();
   if (v && !isPlaceholder(v)) {
+    if (UUID_RE.test(v)) return { type: 'uuid', source: 'example' };
+    if (SEMVER_RE.test(v)) return { type: 'semver', source: 'example' };
     if (BOOLEAN_VALUES.has(v.toLowerCase()) && /^(true|false)$/i.test(v)) return { type: 'boolean', source: 'example' };
     if (/^-?\d+$/.test(v)) return { type: 'integer', source: 'example' };
     if (/^-?\d+\.\d+$/.test(v)) return { type: 'number', source: 'example' };
@@ -252,6 +269,14 @@ export function validateType(type, value, hints = {}) {
       const allowed = hints.enumValues ?? [];
       return allowed.includes(v) ? null : `expected one of: ${allowed.join(', ')}`;
     }
+    case 'uuid':
+      return UUID_RE.test(v)
+        ? null
+        : 'expected a UUID (8-4-4-4-12 hexadecimal, e.g. 550e8400-e29b-41d4-a716-446655440000)';
+    case 'semver':
+      return SEMVER_RE.test(v)
+        ? null
+        : 'expected a semantic version (MAJOR.MINOR.PATCH, e.g. 1.2.3, optionally -prerelease and +build; no "v" prefix)';
     case 'json': {
       try { JSON.parse(v); return null; } catch { return 'expected valid JSON'; }
     }

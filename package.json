@@ -1,7 +1,7 @@
 {
   "name": "env-check",
-  "version": "0.1.0",
-  "description": "Zero-dependency CLI and library that validates .env against .env.example: missing/extra/empty keys, duplicates, placeholders, secrets committed in the template, and type hints (url/port/boolean/number/enum).",
+  "version": "0.2.0",
+  "description": "Zero-dependency CLI and library that validates .env against .env.example: missing/extra/empty keys, duplicates, placeholders, secrets committed in the template, and type hints (url/port/boolean/number/uuid/semver/enum).",
   "type": "module",
   "main": "./src/index.js",
   "types": "./src/index.d.ts",

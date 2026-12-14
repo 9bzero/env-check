@@ -17,7 +17,7 @@ Options:
   --allow-empty <k>   key may be present but empty (repeatable, comma list ok)
   --optional <k>      key may be missing or empty (repeatable, comma list ok)
   --ignore <k>        skip a key entirely (repeatable, comma list ok)
-  --type <k>=<type>   force a type: url|port|boolean|number|integer|email|enum(a,b)|json|string
+  --type <k>=<type>   force a type: url|port|boolean|number|integer|email|uuid|semver|enum(a,b)|json|string
   --quiet             print nothing on success
   -h, --help          show this help
   -v, --version       show version
@@ -27,6 +27,10 @@ Type hints can also live in .env.example comments:
   DATABASE_URL=postgres://user:password@localhost:5432/app
   # type: enum(dev,staging,prod)
   APP_ENV=dev
+  # type: uuid
+  TENANT_ID=550e8400-e29b-41d4-a716-446655440000
+  # type: semver
+  MIN_CLIENT_VERSION=1.2.3
   # optional
   SENTRY_DSN=
 

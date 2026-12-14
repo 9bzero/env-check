@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+- New `uuid` and `semver` types for comment hints (`# type: uuid`,
+  `# type: semver`), `--type` overrides and `validateType()`. `uuid`
+  accepts the canonical 8-4-4-4-12 hyphenated form in either case;
+  `semver` follows SemVer 2.0.0 (optional pre-release/build metadata,
+  no leading zeroes, no `v` prefix).
+- Inference: `*_UUID` / `*_GUID` keys are uuid by name, and an example
+  value shaped like a UUID or a full semantic version infers the type
+  when no hint is present. `*_VERSION` is not inferred by name.
+
 ## 0.1.0
 
 - Initial release.

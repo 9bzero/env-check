@@ -1,5 +1,7 @@
 # env-check
 
+[![CI](https://github.com/9bzero/env-check/actions/workflows/ci.yml/badge.svg)](https://github.com/9bzero/env-check/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/9bzero/env-check)](https://github.com/9bzero/env-check/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 Validate your `.env` against `.env.example` — before the app crashes at
 3 a.m. because `PORT=eighty`.
 
@@ -77,14 +79,31 @@ SENTRY_DSN=
 
 Supported types: `url`, `port` (1–65535), `boolean`
 (true/false, 1/0, yes/no, on/off), `number`, `integer`, `email`,
-`enum(a,b,c)`, `json`, `string`.
+`uuid`, `semver`, `enum(a,b,c)`, `json`, `string`.
+
+```dotenv
+# type: uuid
+TENANT_ID=550e8400-e29b-41d4-a716-446655440000
+# type: semver
+MIN_CLIENT_VERSION=1.2.3
+```
+
+`uuid` accepts the canonical hyphenated form (8-4-4-4-12 hexadecimal,
+upper or lower case; braces and the unhyphenated 32-digit form are
+rejected). `semver` follows Semantic Versioning 2.0.0:
+`MAJOR.MINOR.PATCH` with optional `-prerelease` and `+build` metadata,
+no leading zeroes and no `v` prefix (`v1.2.3` and `1.2` are rejected).
 
 Naming conventions recognised without any hint: `*_PORT` → port,
 `*_URL` / `*_URI` / `*_DSN` → url, `IS_*` / `HAS_*` / `ENABLE_*` /
 `*_ENABLED` / `DEBUG` → boolean, `MAX_*` / `*_COUNT` / `*_LIMIT` /
 `*_TIMEOUT` → integer, `*_MS` / `*_SECONDS` / `*_RATE` → number,
-`*_EMAIL` → email. Otherwise the example value's shape is used
-(`true` → boolean, `42` → integer, `https://…` → url, …).
+`*_EMAIL` → email, `*_UUID` / `*_GUID` → uuid. Otherwise the example
+value's shape is used (`true` → boolean, `42` → integer,
+`https://…` → url, a hyphenated UUID → uuid, `1.2.3` → semver, …).
+`*_VERSION` is deliberately not a naming rule — `API_VERSION=v2` is too
+common — so a version is only inferred when the example value itself is
+a full semantic version.
 
 ## CLI
 

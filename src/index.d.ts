@@ -22,6 +22,11 @@ export interface ParsedEnv {
   errors: ParseError[];
 }
 
+/** Type names understood by hints, `--type` overrides and validateType(). */
+export type EnvType =
+  | 'string' | 'boolean' | 'port' | 'integer' | 'number' | 'url'
+  | 'email' | 'uuid' | 'semver' | 'enum' | 'json';
+
 export interface Hints {
   type?: string;
   enumValues?: string[];

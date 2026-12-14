@@ -266,3 +266,85 @@ test('result is JSON-serialisable', () => {
   const r = checkEnv({ example: EXAMPLE, env: 'PORT=1\n' });
   assert.deepEqual(JSON.parse(JSON.stringify(r)).summary, r.summary);
 });
+
+// ---------- uuid & semver types ----------
+
+test('validateType uuid: canonical hyphenated form, either case', () => {
+  for (const v of [
+    '550e8400-e29b-41d4-a716-446655440000',
+    '550E8400-E29B-41D4-A716-446655440000', // upper case
+    '550e8400-E29b-41D4-a716-446655440000', // mixed case
+    '00000000-0000-0000-0000-000000000000', // nil UUID
+    'ffffffff-ffff-ffff-ffff-ffffffffffff', // max UUID
+    ' 550e8400-e29b-41d4-a716-446655440000 ', // surrounding space is trimmed
+  ]) assert.equal(validateType('uuid', v), null, v);
+  for (const v of [
+    '550e8400e29b41d4a716446655440000', // no hyphens
+    '{550e8400-e29b-41d4-a716-446655440000}', // braces
+    '550e8400-e29b-41d4-a716-44665544000', // too short
+    '550e8400-e29b-41d4-a716-4466554400000', // too long
+    '550e840-e29b-41d4-a716-446655440000', // wrong group size
+    '550e8400-e29b-41d4-a716-44665544000g', // non-hex
+    'not-a-uuid', '',
+  ]) assert.match(validateType('uuid', v), /UUID/, v);
+  // guid is an alias, like bool/int/uri/str.
+  assert.equal(validateType('guid', '550e8400-e29b-41d4-a716-446655440000'), null);
+});
+
+test('validateType semver: SemVer 2.0.0 with pre-release and build', () => {
+  for (const v of [
+    '0.0.0', '1.2.3', '10.20.30', '1.0.0-alpha', '1.0.0-alpha.1',
+    '1.0.0-0.3.7', '1.0.0-x-y-z.-', '1.0.0-alpha+001', '1.0.0+20130313144700',
+    '1.0.0-beta+exp.sha.5114f85', '1.0.0-rc.1+build.5',
+  ]) assert.equal(validateType('semver', v), null, v);
+  for (const v of [
+    'v1.2.3', // tag prefix is not part of the version
+    '1.2', '1', '1.2.3.4', '01.2.3', '1.02.3', '1.2.03', // leading zeroes
+    '1.0.0-alpha..1', '1.0.0-alpha.01', // empty / leading-zero pre-release ids
+    '1.0.0-', '1.0.0+', '1.0.0-alpha_beta', '-1.2.3', 'latest', '',
+  ]) assert.match(validateType('semver', v), /semantic version/, v);
+});
+
+test('uuid/semver hints, name and example inference', () => {
+  assert.deepEqual(parseHints(['type: uuid']), { type: 'uuid' });
+  assert.deepEqual(parseHints(['@type semver']), { type: 'semver' });
+  assert.equal(inferType('TENANT_UUID').type, 'uuid');
+  assert.equal(inferType('TENANT_GUID').type, 'uuid');
+  assert.equal(inferType('UUID').type, 'uuid');
+  assert.equal(inferType('WHATEVER', '550e8400-e29b-41d4-a716-446655440000').type, 'uuid');
+  assert.equal(inferType('WHATEVER', '1.2.3').type, 'semver');
+  assert.equal(inferType('WHATEVER', '2.0.0-rc.1+build').type, 'semver');
+  // A plain decimal is still a number, and *_VERSION alone proves nothing.
+  assert.equal(inferType('WHATEVER', '1.25').type, 'number');
+  assert.equal(inferType('API_VERSION', 'v2').type, null);
+  assert.equal(inferType('API_VERSION', '').type, null);
+});
+
+test('checkEnv flags bad uuid/semver values from hints and inference', () => {
+  const r = checkEnv({
+    example: '# type: uuid\nTENANT_ID=550e8400-e29b-41d4-a716-446655440000\n'
+      + '# type: semver\nMIN_CLIENT=1.2.3\n'
+      + 'WORKER_ID=550e8400-e29b-41d4-a716-446655440001\n'
+      + 'RELEASE=2.0.0\n',
+    env: 'TENANT_ID=copied-wrong\nMIN_CLIENT=v1.2\nWORKER_ID=xyz\nRELEASE=2.0\n',
+  });
+  const bad = r.issues.filter((i) => i.code === 'invalid-type');
+  assert.equal(bad.length, 4);
+  assert.match(bad.find((i) => i.key === 'TENANT_ID').message, /expected uuid, inferred from hint/);
+  assert.match(bad.find((i) => i.key === 'MIN_CLIENT').message, /expected semver, inferred from hint/);
+  assert.match(bad.find((i) => i.key === 'WORKER_ID').message, /expected uuid, inferred from example/);
+  assert.match(bad.find((i) => i.key === 'RELEASE').message, /expected semver, inferred from example/);
+  // Values never leak into messages.
+  assert.ok(!JSON.stringify(r.issues).includes('copied-wrong'));
+
+  const ok = checkEnv({
+    example: '# type: uuid\nTENANT_ID=\n# type: semver\nMIN_CLIENT=\n',
+    env: 'TENANT_ID=550E8400-E29B-41D4-A716-446655440000\nMIN_CLIENT=1.2.3-rc.1+build.5\n',
+  });
+  assert.equal(ok.ok, true, JSON.stringify(ok.issues));
+  // --type overrides accept the new types too.
+  const forced = checkEnv({
+    example: 'A=x\nB=y\n', env: 'A=nope\nB=1.2\n', types: { A: 'uuid', B: 'semver' },
+  });
+  assert.equal(forced.issues.filter((i) => i.code === 'invalid-type').length, 2);
+});
