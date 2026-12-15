@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest an improvement for env-check
+labels: [enhancement]
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: Workflow and problem
+      description: What are you trying to do, and where does the current tool fall short?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+    validations:
+      required: true
+  - type: textarea
+    id: tests
+    attributes:
+      label: How should this be tested?

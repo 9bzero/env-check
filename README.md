@@ -191,3 +191,13 @@ node --test
 ## License
 
 MIT
+
+## Related tools
+
+Part of a small local-first toolkit for Arabic AI workflows:
+
+- [arabic-prompt-check](https://github.com/9bzero/arabic-prompt-check) — lint Arabic prompts before they reach a model.
+- [ai-output-validator](https://github.com/9bzero/ai-output-validator) — validate structured model output and flag leaks.
+- [rag-eval-lite](https://github.com/9bzero/rag-eval-lite) — measure retrieval quality locally.
+- [rtl-check](https://github.com/9bzero/rtl-check) — catch Arabic/BiDi and RTL CSS problems.
+- [env-check](https://github.com/9bzero/env-check) — validate environment and LLM configuration safely.

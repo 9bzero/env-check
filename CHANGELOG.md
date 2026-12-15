@@ -34,3 +34,9 @@
 - JSON output, `--strict`, `--allow-extra`, `--allow-empty`, `--optional`,
   `--ignore`, `--type` overrides. Exit codes 0/1/2.
 - Reports never include values.
+
+## [Unreleased]
+
+### Added
+
+- Community and package metadata: contribution and security guides, issue and pull-request templates, README badges, related-tool links, and npm-ready repository metadata.
