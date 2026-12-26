@@ -1,7 +1,20 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
+- Code-reference scanning (`--scan <path>`, `findEnvReferences()`,
+  `checkEnv({ referencedKeys })`): literal env reads in JS/TS/Python/
+  Ruby/Java source are checked against the template; keys the code
+  reads but `.env.example` never documents are
+  `undocumented-reference` errors with file and line.
+  `--warn-unreferenced` flags template keys no scanned code reads.
+  Text scan only — dynamic lookups are missed, nothing is executed.
+- `--format github` prints GitHub Actions annotations
+  (`formatGitHubAnnotations()`), annotating the env/template file or
+  the source file that reads an undocumented key.
+- Published benchmark corpus (`benchmark/`, 115 labeled cases) with a
+  reproducible runner; README rewritten around the boot question with
+  an evidence table, FAQ and honest limits; `docs/COMPARISON.md`.
 - LLM config validation (`--llm`, `checkLlmConfig()`,
   `checkEnv({ llm: true })`): local, format-only checks of provider
   key presence/shape (incl. wrong-provider key shapes), model,

@@ -1,0 +1,10 @@
+{
+  "cases": 115,
+  "exactMatches": 115,
+  "truePositives": 99,
+  "falsePositives": 0,
+  "falseNegatives": 0,
+  "precision": 1,
+  "recall": 1,
+  "f1": 1
+}

@@ -1,18 +1,58 @@
-# env-check
+# Will this .env actually boot the app?
 
-[![CI](https://github.com/9bzero/env-check/actions/workflows/ci.yml/badge.svg)](https://github.com/9bzero/env-check/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/9bzero/env-check)](https://github.com/9bzero/env-check/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/9bzero/env-check/actions/workflows/ci.yml/badge.svg)](https://github.com/9bzero/env-check/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/9bzero/env-check)](https://github.com/9bzero/env-check/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Node >=18](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](package.json)
 
-Validate your `.env` against `.env.example` — before the app crashes at
-3 a.m. because `PORT=eighty`.
+**Validate `.env` against `.env.example` — and against the keys your
+code actually reads — before the app crashes at 3 a.m. because
+`PORT=eighty` or a fresh checkout never heard of `STRIPE_SECRET_KEY`.**
 
-Zero dependencies, Node ≥ 18. Works as a CLI (CI-friendly exit codes and
-JSON output) and as a library. **Reports contain key names only, never
-values**, so they are safe to paste into CI logs and pull requests.
+- **Template as contract:** missing, extra, empty, duplicate and
+  placeholder keys, plus type checks inferred from comment hints,
+  naming conventions, or the example value's shape.
+- **Code-aware:** `--scan src/` finds literal `process.env.X`,
+  `import.meta.env.X`, `os.environ[...]` and friends, and fails when
+  code reads a key the template never documents.
+- **Secret-safe reports:** messages contain key names only, never
+  values, so output is safe to paste into CI logs and pull requests.
+  Secrets committed *in the template* are flagged for rotation.
+- **Local-first:** zero dependencies, no network calls, Node ≥ 18.
+  CLI with CI exit codes and GitHub Actions annotations, plus a library.
+
+## 10-second demo
+
+```bash
+git clone https://github.com/9bzero/env-check.git
+cd env-check
+node src/cli.js examples/.env examples/.env.example --scan examples
+# 5 errors incl. PORT=eighty and STRIPE_SECRET_KEY read in
+# examples/app.js but documented nowhere. Exit code 1.
+node --test        # 50 tests
+npm run benchmark  # labeled corpus, see below
+```
+
+Not published to npm yet, so clone-and-run is the supported install
+path; do not assume an `npx env-check` package is this project.
+
+## Evidence, not adjectives
+
+| Check | Published result |
+| --- | ---: |
+| Benchmark cases | 115 labeled `.env`/`.env.example` pairs |
+| Exact issue-code matches | 115 / 115 |
+| Issue-code precision / recall / F1 | 1.00 / 1.00 / 1.00 |
+| Tests | 50 passing |
+| Runtime dependencies | 0 |
+
+Reproduce it: `npm run benchmark`. The corpus is synthetic and
+published in [`benchmark/`](benchmark/), so treat this as regression
+evidence, not proof about every real config. How it compares with
+dotenv-linter, envalid and friends — including where they are stronger:
+[`docs/COMPARISON.md`](docs/COMPARISON.md).
 
 ## Quick start
 
 ```bash
-npx env-check            # checks ./.env against ./.env.example
+env-check --scan src/    # ./.env vs ./.env.example vs keys read in src/
 ```
 
 Given this `.env.example`:
@@ -59,6 +99,8 @@ $ env-check
 | `duplicate-key` | warning | Defined more than once (only the last value is used) |
 | `invalid-line` / `invalid-key` / `unterminated-quote` | error | Malformed lines in either file |
 | `llm-*` (with `--llm`) | error/warning | LLM provider config: key presence/format, wrong-provider key shape, model/base-url/temperature/max-tokens sanity (see below) |
+| `undocumented-reference` (with `--scan`) | error | Code reads a key `.env.example` never documents |
+| `unreferenced-template-key` (with `--scan --warn-unreferenced`) | warning | Template key no scanned code reads (may be dynamic or another service's) |
 
 ### LLM config (`--llm`)
 
@@ -78,6 +120,25 @@ never prints a value — messages carry key names and expected shapes
   `*_TEMPERATURE` in [0, 2]; `*_MAX_TOKENS` a positive integer.
 - A well-shaped key may still be revoked or out of quota — format is
   all this can know.
+
+### Code references (`--scan`)
+
+A template can be perfectly in sync with `.env` and still be wrong:
+the code reads a key nobody documented, and the next fresh checkout
+crashes. `--scan <path>` (repeatable, files or directories;
+`node_modules`, `.git`, `dist` and friends are skipped) statically
+finds literal env reads — `process.env.X`, `process.env['X']`,
+`import.meta.env.X`, `Bun.env.X`, `Deno.env.get('X')`,
+`os.environ['X']` / `os.getenv('X')`, Ruby `ENV['X']`, Java
+`System.getenv("X")` — and reports each undocumented key with the
+first file and line that reads it. Add `--warn-unreferenced` to also
+flag template keys no scanned code reads.
+
+This is a text scan, not a parser: dynamic lookups
+(`process.env[name]`) are invisible to it, and comments are not
+stripped, so a mention in a comment counts as a reference. Nothing is
+executed. In the library: `findEnvReferences(source, { path })`, then
+pass the results as `checkEnv({ referencedKeys })`.
 
 ## Types
 
@@ -131,6 +192,9 @@ a full semantic version.
 env-check [--env <path>] [--example <path>] [options]
 env-check <env-path> <example-path> [options]
 
+  --scan <path>       scan source for env reads, flag undocumented keys
+  --warn-unreferenced with --scan, warn about template keys no code reads
+  --format <fmt>      text (default), json, or github (Actions annotations)
   --json              print the full result as JSON
   --strict            warnings also fail
   --allow-extra       do not warn about undocumented keys
@@ -146,7 +210,7 @@ Exit codes: **0** ok · **1** issues found · **2** usage or file error.
 In CI, a typical step is just:
 
 ```yaml
-- run: npx env-check --env .env.ci --strict
+- run: node env-check/src/cli.js --env .env.ci --scan src/ --strict --format github
 ```
 
 ## Library
@@ -167,10 +231,31 @@ if (!result.ok) {
 ```
 
 `parseEnv`, `parseHints`, `inferType`, `validateType`, `isPlaceholder`,
-`secretReason`, `formatReport` and `exitCodeFor` are also exported, with
+`secretReason`, `findEnvReferences`, `formatReport`,
+`formatGitHubAnnotations` and `exitCodeFor` are also exported, with
 TypeScript declarations included.
 
-## Notes & limits
+## FAQ
+
+**Does a clean run mean the app will boot?** No. It means `.env`
+matches the documented contract, types look right, and scanned code
+reads nothing undocumented. A well-shaped key can still be revoked,
+and a database URL can still point at a dead host.
+
+**Does it print or upload my values?** Neither. Reports carry key
+names and expected shapes only, and nothing leaves the machine.
+
+**Why not just use envalid / Zod at startup?** Runtime schema
+validation is stronger inside the app and worth having. This runs
+*before* deploy, in CI, without starting the app, and checks the two
+things a runtime schema cannot see: secrets committed in the template
+and code reading keys the template never documented.
+
+**What if it flags a dummy value in `.env.example`?** Make the dummy
+obviously fake (`your-key-here`) and the warning goes away. If it was
+ever a real credential, rotate it — deleting the line is not enough.
+
+## Honest limits
 
 - Parsing follows dotenv conventions (`export` prefix, quotes, inline
   comments, multi-line double-quoted values, last duplicate wins) but
@@ -179,6 +264,11 @@ TypeScript declarations included.
 - Secret detection is heuristic: it catches known credential formats and
   high-entropy values in secret-named keys, but it is not a replacement
   for a dedicated secret scanner in CI.
+- `--scan` is a literal text scan: dynamic lookups are missed and
+  comments count as references. It narrows the undocumented-key gap;
+  it does not close it.
+- Type inference can be wrong for unusual names (`*_URL` that is really
+  a path). Pin those with a `# type:` hint or `--type`.
 - A key whose example value is empty is still required to be filled in;
   mark it `# optional` if it may stay empty.
 
@@ -186,6 +276,7 @@ TypeScript declarations included.
 
 ```bash
 node --test
+npm run benchmark
 ```
 
 ## License

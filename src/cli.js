@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
-import { checkEnv, formatReport, exitCodeFor } from './index.js';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { extname, join } from 'node:path';
+import { checkEnv, formatReport, formatGitHubAnnotations, findEnvReferences, exitCodeFor } from './index.js';
 
 const HELP = `env-check — validate .env against .env.example
 
@@ -11,6 +12,11 @@ Usage:
 Options:
   --env <path>        env file to check        (default: .env)
   --example <path>    template file            (default: .env.example)
+  --scan <path>       also scan source file/dir for env reads (process.env,
+                      import.meta.env, os.environ, ...) and flag keys the
+                      template does not document (repeatable)
+  --warn-unreferenced with --scan, warn about template keys no code reads
+  --format <fmt>      text (default), json, or github (Actions annotations)
   --json              print the full result as JSON
   --strict            warnings also fail (exit 1)
   --llm               also validate LLM provider config (key presence/format only, values never printed)
@@ -48,6 +54,7 @@ function parseArgs(argv) {
   const opts = {
     env: '.env', example: '.env.example', json: false, strict: false,
     allowExtra: false, quiet: false, llm: false, allowEmpty: [], optional: [], ignore: [], types: {},
+    scan: [], warnUnreferenced: false, format: undefined,
   };
   const positional = [];
   const listFlags = { '--allow-empty': 'allowEmpty', '--optional': 'optional', '--ignore': 'ignore' };
@@ -72,6 +79,9 @@ function parseArgs(argv) {
       case '--env': opts.env = takeValue(); break;
       case '--example': opts.example = takeValue(); break;
       case '--json': opts.json = true; break;
+      case '--format': opts.format = takeValue(); break;
+      case '--scan': opts.scan.push(takeValue()); break;
+      case '--warn-unreferenced': opts.warnUnreferenced = true; break;
       case '--strict': opts.strict = true; break;
       case '--llm': opts.llm = true; break;
       case '--allow-extra': opts.allowExtra = true; break;
@@ -108,9 +118,40 @@ function read(path, label, hint) {
   }
 }
 
+const SCAN_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.mts', '.cts', '.tsx', '.jsx',
+  '.py', '.rb', '.java', '.kt', '.go', '.php', '.vue', '.svelte']);
+const SCAN_SKIP = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next']);
+
+function collectScanFiles(path, out) {
+  let st;
+  try { st = statSync(path); } catch { fail(`cannot access --scan path: ${path}`); }
+  if (st.isDirectory()) {
+    for (const name of readdirSync(path).sort()) {
+      if (!SCAN_SKIP.has(name)) collectScanFiles(join(path, name), out);
+    }
+  } else if (st.isFile() && SCAN_EXTS.has(extname(path).toLowerCase())) {
+    out.push(path);
+  }
+}
+
 const opts = parseArgs(process.argv.slice(2));
+const format = opts.format ?? (opts.json ? 'json' : 'text');
+if (!['text', 'json', 'github'].includes(format)) {
+  fail(`unknown --format "${format}" (expected text, json or github)`);
+}
+if (opts.json && format !== 'json') fail('--json cannot be combined with --format ' + format);
 const exampleText = read(opts.example, 'example', 'Create one listing every key your app needs (with placeholder values, never real secrets).');
 const envText = read(opts.env, 'env', `Copy the template first: cp ${opts.example} ${opts.env}`);
+
+const references = [];
+for (const scanPath of opts.scan) {
+  const files = [];
+  collectScanFiles(scanPath, files);
+  if (files.length === 0) fail(`no scannable source files under --scan ${scanPath}`);
+  for (const file of files) {
+    references.push(...findEnvReferences(readFileSync(file, 'utf8'), { path: file }));
+  }
+}
 
 const result = checkEnv({
   example: exampleText,
@@ -122,10 +163,15 @@ const result = checkEnv({
   ignore: opts.ignore,
   types: opts.types,
   llm: opts.llm,
+  referencedKeys: references,
+  warnUnreferenced: opts.warnUnreferenced,
 });
 
-if (opts.json) {
+if (format === 'json') {
   console.log(JSON.stringify(result, null, 2));
+} else if (format === 'github') {
+  const annotations = formatGitHubAnnotations(result, { envFile: opts.env, exampleFile: opts.example });
+  if (annotations) console.log(annotations);
 } else if (!(opts.quiet && result.ok && result.issues.length === 0)) {
   const color = process.stdout.isTTY && !process.env.NO_COLOR;
   console.log(formatReport(result, { color }));

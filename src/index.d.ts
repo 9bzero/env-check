@@ -41,7 +41,8 @@ export interface Issue {
   key?: string;
   message: string;
   line?: number;
-  source?: 'example' | 'env';
+  source?: 'example' | 'env' | 'code';
+  path?: string;
 }
 
 export interface CheckResult {
@@ -49,6 +50,10 @@ export interface CheckResult {
   strict: boolean;
   issues: Issue[];
   missing: string[];
+  /** Sorted unique keys read in scanned code (empty without a scan). */
+  referenced: string[];
+  /** Referenced keys missing from the template. */
+  undocumented: string[];
   extra: string[];
   empty: string[];
   llm?: { providers: string[] };
@@ -58,6 +63,7 @@ export interface CheckResult {
     checked: number;
     exampleKeys: number;
     envKeys: number;
+    referencedKeys: number;
   };
 }
 
@@ -74,6 +80,12 @@ export interface CheckOptions {
   types?: Record<string, string>;
   /** Also run checkLlmConfig() over the env side and merge its issues. */
   llm?: boolean;
+  /** Keys (or findEnvReferences() results) the code reads. Any that the
+   * template does not document become `undocumented-reference` errors. */
+  referencedKeys?: (string | EnvReference)[];
+  references?: (string | EnvReference)[];
+  /** Warn about template keys no scanned code reads. Needs a scan. */
+  warnUnreferenced?: boolean;
 }
 
 export declare function parseEnv(text: string): ParsedEnv;
@@ -105,3 +117,22 @@ export interface LlmCheckResult {
 export declare function checkLlmConfig(
   input?: string | Record<string, string> | ParsedEnv,
 ): LlmCheckResult;
+
+export interface EnvReference {
+  key: string;
+  kind?: string;
+  line?: number;
+  path?: string;
+}
+/** Literal env reads in source text (process.env, import.meta.env,
+ * Deno/Bun env, os.environ/getenv, ENV[], System.getenv). Text scan:
+ * dynamic lookups are missed, comments are not stripped. */
+export declare function findEnvReferences(
+  source: string,
+  opts?: { path?: string },
+): Required<Omit<EnvReference, 'path'>>[] & EnvReference[];
+/** Issues as GitHub Actions `::error`/`::warning` commands ('' when clean). */
+export declare function formatGitHubAnnotations(
+  result: CheckResult,
+  opts?: { envFile?: string; exampleFile?: string },
+): string;

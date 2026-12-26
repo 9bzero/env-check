@@ -506,6 +506,28 @@ export function checkEnv(opts = {}) {
     }
   }
 
+  // Code references (--scan / opts.referencedKeys): a key the code reads
+  // but the template never documents is how deploys break on a fresh
+  // machine, and it is invisible to a template-only check.
+  const references = normalizeReferences(opts.referencedKeys ?? opts.references);
+  const referencedKeys = [...new Set(references.map((r) => r.key))].sort();
+  for (const key of referencedKeys) {
+    if (ignore.has(key) || contract.has(key)) continue;
+    const first = references.find((r) => r.key === key);
+    const where = first?.path ? ` (first seen in ${first.path}${first.line ? `:${first.line}` : ''})` : '';
+    add('error', 'undocumented-reference', key,
+      `${key} is read in code${where} but is not in .env.example. Document it in the template (placeholder value, never a real secret) so a fresh checkout knows to set it.`,
+      { ...(first?.path ? { path: first.path } : {}), ...(first?.line ? { line: first.line } : {}), source: 'code' });
+  }
+  if (opts.warnUnreferenced && referencedKeys.length > 0) {
+    for (const key of contract.keys()) {
+      if (ignore.has(key) || referencedKeys.includes(key)) continue;
+      add('warning', 'unreferenced-template-key', key,
+        `${key} is in .env.example but no scanned code reads it. It may be read dynamically, by another service, or be dead config — check before deleting.`,
+        { source: 'example' });
+    }
+  }
+
   let llm = null;
   if (opts.llm) {
     llm = checkLlmConfig(env);
@@ -521,6 +543,8 @@ export function checkEnv(opts = {}) {
     strict,
     issues,
     missing,
+    referenced: referencedKeys,
+    undocumented: referencedKeys.filter((k) => !ignore.has(k) && !contract.has(k)),
     ...(llm ? { llm: { providers: llm.providers } } : {}),
     extra,
     empty,
@@ -530,6 +554,7 @@ export function checkEnv(opts = {}) {
       checked: [...contract.keys()].filter((k) => !ignore.has(k)).length,
       exampleKeys: contract.size,
       envKeys: Object.keys(env.values).length,
+      referencedKeys: referencedKeys.length,
     },
   };
 }
@@ -721,4 +746,87 @@ export function checkLlmConfig(input = {}) {
     providers,
     issues,
   };
+}
+
+
+// ------------------------------------------------------- code references
+//
+// Static scan for environment-variable reads in source code. This is a
+// text scan, not a parser: it recognises the common literal forms below
+// and deliberately misses dynamic lookups (`process.env[name]`), which
+// no static tool can resolve. Comments and strings are not stripped, so
+// a mention in a comment can count as a reference — treat
+// `unreferenced-template-key` as a prompt to check, not proof of dead
+// config. Nothing is executed and no values are read.
+
+const REFERENCE_PATTERNS = [
+  { kind: 'process.env', re: /\bprocess\.env\.([A-Za-z_][A-Za-z0-9_]*)/g },
+  { kind: 'process.env', re: /\bprocess\.env\[\s*['"`]([A-Za-z_][A-Za-z0-9_]*)['"`]\s*\]/g },
+  { kind: 'import.meta.env', re: /\bimport\.meta\.env\.([A-Za-z_][A-Za-z0-9_]*)/g },
+  { kind: 'import.meta.env', re: /\bimport\.meta\.env\[\s*['"`]([A-Za-z_][A-Za-z0-9_]*)['"`]\s*\]/g },
+  { kind: 'Bun.env', re: /\bBun\.env\.([A-Za-z_][A-Za-z0-9_]*)/g },
+  { kind: 'Deno.env', re: /\bDeno\.env\.get\(\s*['"`]([A-Za-z_][A-Za-z0-9_]*)['"`]\s*\)/g },
+  { kind: 'os.environ', re: /\bos\.environ(?:\.get\(\s*|\[\s*)['"]([A-Za-z_][A-Za-z0-9_]*)['"]/g },
+  { kind: 'os.getenv', re: /\bos\.getenv\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]/g },
+  { kind: 'ENV', re: /\bENV\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]/g },
+  { kind: 'System.getenv', re: /\bSystem\.getenv\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)/g },
+  { kind: 'getenv', re: /(?<![\w.])getenv\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\)/g },
+];
+
+/**
+ * Find literal environment-variable reads in source text.
+ * @param {string} source
+ * @param {{path?: string}} [opts] path is copied onto each reference.
+ * @returns {{key:string, kind:string, line:number, path?:string}[]}
+ *   sorted by line, then key. Every occurrence is returned.
+ */
+export function findEnvReferences(source, { path } = {}) {
+  if (typeof source !== 'string') throw new TypeError('findEnvReferences expects a string');
+  const refs = [];
+  for (const { kind, re } of REFERENCE_PATTERNS) {
+    for (const m of source.matchAll(re)) {
+      const line = source.slice(0, m.index).split('\n').length;
+      refs.push({ key: m[1], kind, line, ...(path ? { path } : {}) });
+    }
+  }
+  return refs.sort((a, b) => a.line - b.line || a.key.localeCompare(b.key));
+}
+
+function normalizeReferences(input) {
+  if (!input) return [];
+  const out = [];
+  for (const item of input) {
+    if (typeof item === 'string') out.push({ key: item });
+    else if (item && typeof item.key === 'string') out.push(item);
+  }
+  return out;
+}
+
+// ------------------------------------------------------ GitHub Actions
+
+const escapeData = (s) => String(s)
+  .replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+const escapeProperty = (s) => escapeData(s)
+  .replace(/:/g, '%3A').replace(/,/g, '%2C');
+
+/**
+ * Issues as GitHub Actions workflow commands (`::error`/`::warning`),
+ * one per line, so violations annotate the pull request instead of
+ * scrolling by in the log. Template/env issues annotate that file when
+ * `file` paths are supplied; code references annotate the source file
+ * and line. A clean result renders as ''. Messages never contain
+ * values, so annotations are as safe to publish as the text report.
+ */
+export function formatGitHubAnnotations(result, { envFile, exampleFile } = {}) {
+  return result.issues.map((issue) => {
+    const level = issue.severity === 'error' ? 'error' : 'warning';
+    const file = issue.path
+      ?? (issue.source === 'example' ? exampleFile : issue.source === 'env' ? envFile : undefined);
+    const props = [
+      ...(file ? [`file=${escapeProperty(file)}`] : []),
+      ...(file && issue.line ? [`line=${issue.line}`] : []),
+      `title=${escapeProperty(issue.code)}`,
+    ].join(',');
+    return `::${level} ${props}::${escapeData(issue.message)}`;
+  }).join('\n');
 }

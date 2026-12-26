@@ -1,0 +1,944 @@
+{
+  "description": "Synthetic labeled corpus for env-check. Each case is an .env.example/.env pair (plus optional llm/referencedKeys options) and the exact issue codes expected. Secret-shaped values are fake.",
+  "cases": [
+    {
+      "id": "valid-1",
+      "example": "PORT=3000\n",
+      "env": "PORT=8080\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-2",
+      "example": "HOST=localhost\n",
+      "env": "HOST=example.org\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-3",
+      "example": "# type: url\nDATABASE_URL=postgres://localhost/db\n",
+      "env": "DATABASE_URL=postgres://db.internal/app\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-4",
+      "example": "FEATURE_ENABLED=false\n",
+      "env": "FEATURE_ENABLED=true\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-5",
+      "example": "DEBUG=false\n",
+      "env": "DEBUG=1\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-6",
+      "example": "MAX_WORKERS=4\n",
+      "env": "MAX_WORKERS=16\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-7",
+      "example": "TIMEOUT_MS=500\n",
+      "env": "TIMEOUT_MS=250.5\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-8",
+      "example": "ADMIN_EMAIL=a@example.com\n",
+      "env": "ADMIN_EMAIL=b@example.org\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-9",
+      "example": "# type: enum(dev,staging,prod)\nAPP_ENV=dev\n",
+      "env": "APP_ENV=prod\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-10",
+      "example": "# type: uuid\nTENANT_ID=550e8400-e29b-41d4-a716-446655440000\n",
+      "env": "TENANT_ID=6ba7b810-9dad-41d1-80b4-00c04fd430c8\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-11",
+      "example": "# type: semver\nMIN_VERSION=1.2.3\n",
+      "env": "MIN_VERSION=2.0.0-rc.1+build.5\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-12",
+      "example": "# optional\nSENTRY_DSN=\n",
+      "env": "SENTRY_DSN=\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-13",
+      "example": "# optional\nSENTRY_DSN=\n",
+      "env": "\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-14",
+      "example": "API_KEY=your-api-key-here\n",
+      "env": "API_KEY=local-dev-value-123\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-15",
+      "example": "NAME=app\n",
+      "env": "NAME=\"my app\"\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-16",
+      "example": "export PORT=3000\n",
+      "env": "export PORT=4000\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-17",
+      "example": "# type: number min=1 max=10\nRATIO=5\n",
+      "env": "RATIO=10\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-18",
+      "example": "# type: json\nFLAGS={}\n",
+      "env": "FLAGS={\"a\":true}\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-19",
+      "example": "WORKER_COUNT=2\n",
+      "env": "WORKER_COUNT=0\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "valid-20",
+      "example": "IS_BETA=false\n",
+      "env": "IS_BETA=off\n",
+      "expectedCodes": []
+    },
+    {
+      "id": "missing-1",
+      "example": "DATABASE_URL=x\nOTHER=1\n",
+      "env": "OTHER=1\n",
+      "expectedCodes": [
+        "missing-key"
+      ]
+    },
+    {
+      "id": "extra-1",
+      "example": "OTHER=1\n",
+      "env": "OTHER=1\nDATABASE_URL=x\n",
+      "expectedCodes": [
+        "extra-key"
+      ]
+    },
+    {
+      "id": "empty-1",
+      "example": "DATABASE_URL=x\n",
+      "env": "DATABASE_URL=\n",
+      "expectedCodes": [
+        "empty-value"
+      ]
+    },
+    {
+      "id": "missing-2",
+      "example": "REDIS_URL=x\nOTHER=1\n",
+      "env": "OTHER=1\n",
+      "expectedCodes": [
+        "missing-key"
+      ]
+    },
+    {
+      "id": "extra-2",
+      "example": "OTHER=1\n",
+      "env": "OTHER=1\nREDIS_URL=x\n",
+      "expectedCodes": [
+        "extra-key"
+      ]
+    },
+    {
+      "id": "empty-2",
+      "example": "REDIS_URL=x\n",
+      "env": "REDIS_URL=\n",
+      "expectedCodes": [
+        "empty-value"
+      ]
+    },
+    {
+      "id": "missing-3",
+      "example": "API_KEY=x\nOTHER=1\n",
+      "env": "OTHER=1\n",
+      "expectedCodes": [
+        "missing-key"
+      ]
+    },
+    {
+      "id": "extra-3",
+      "example": "OTHER=1\n",
+      "env": "OTHER=1\nAPI_KEY=x\n",
+      "expectedCodes": [
+        "extra-key"
+      ]
+    },
+    {
+      "id": "empty-3",
+      "example": "API_KEY=x\n",
+      "env": "API_KEY=\n",
+      "expectedCodes": [
+        "empty-value"
+      ]
+    },
+    {
+      "id": "missing-4",
+      "example": "PORT=x\nOTHER=1\n",
+      "env": "OTHER=1\n",
+      "expectedCodes": [
+        "missing-key"
+      ]
+    },
+    {
+      "id": "extra-4",
+      "example": "OTHER=1\n",
+      "env": "OTHER=1\nPORT=x\n",
+      "expectedCodes": [
+        "extra-key"
+      ]
+    },
+    {
+      "id": "empty-4",
+      "example": "PORT=x\n",
+      "env": "PORT=\n",
+      "expectedCodes": [
+        "empty-value"
+      ]
+    },
+    {
+      "id": "missing-5",
+      "example": "HOST=x\nOTHER=1\n",
+      "env": "OTHER=1\n",
+      "expectedCodes": [
+        "missing-key"
+      ]
+    },
+    {
+      "id": "extra-5",
+      "example": "OTHER=1\n",
+      "env": "OTHER=1\nHOST=x\n",
+      "expectedCodes": [
+        "extra-key"
+      ]
+    },
+    {
+      "id": "empty-5",
+      "example": "HOST=x\n",
+      "env": "HOST=\n",
+      "expectedCodes": [
+        "empty-value"
+      ]
+    },
+    {
+      "id": "missing-6",
+      "example": "APP_ENV=x\nOTHER=1\n",
+      "env": "OTHER=1\n",
+      "expectedCodes": [
+        "missing-key"
+      ]
+    },
+    {
+      "id": "extra-6",
+      "example": "OTHER=1\n",
+      "env": "OTHER=1\nAPP_ENV=x\n",
+      "expectedCodes": [
+        "extra-key"
+      ]
+    },
+    {
+      "id": "empty-6",
+      "example": "APP_ENV=x\n",
+      "env": "APP_ENV=\n",
+      "expectedCodes": [
+        "empty-value"
+      ]
+    },
+    {
+      "id": "missing-7",
+      "example": "SECRET_KEY=x\nOTHER=1\n",
+      "env": "OTHER=1\n",
+      "expectedCodes": [
+        "missing-key"
+      ]
+    },
+    {
+      "id": "extra-7",
+      "example": "OTHER=1\n",
+      "env": "OTHER=1\nSECRET_KEY=x\n",
+      "expectedCodes": [
+        "extra-key"
+      ]
+    },
+    {
+      "id": "empty-7",
+      "example": "SECRET_KEY=x\n",
+      "env": "SECRET_KEY=\n",
+      "expectedCodes": [
+        "empty-value"
+      ]
+    },
+    {
+      "id": "missing-8",
+      "example": "SMTP_HOST=x\nOTHER=1\n",
+      "env": "OTHER=1\n",
+      "expectedCodes": [
+        "missing-key"
+      ]
+    },
+    {
+      "id": "extra-8",
+      "example": "OTHER=1\n",
+      "env": "OTHER=1\nSMTP_HOST=x\n",
+      "expectedCodes": [
+        "extra-key"
+      ]
+    },
+    {
+      "id": "empty-8",
+      "example": "SMTP_HOST=x\n",
+      "env": "SMTP_HOST=\n",
+      "expectedCodes": [
+        "empty-value"
+      ]
+    },
+    {
+      "id": "missing-9",
+      "example": "QUEUE_URL=x\nOTHER=1\n",
+      "env": "OTHER=1\n",
+      "expectedCodes": [
+        "missing-key"
+      ]
+    },
+    {
+      "id": "extra-9",
+      "example": "OTHER=1\n",
+      "env": "OTHER=1\nQUEUE_URL=x\n",
+      "expectedCodes": [
+        "extra-key"
+      ]
+    },
+    {
+      "id": "empty-9",
+      "example": "QUEUE_URL=x\n",
+      "env": "QUEUE_URL=\n",
+      "expectedCodes": [
+        "empty-value"
+      ]
+    },
+    {
+      "id": "missing-10",
+      "example": "CACHE_TTL=x\nOTHER=1\n",
+      "env": "OTHER=1\n",
+      "expectedCodes": [
+        "missing-key"
+      ]
+    },
+    {
+      "id": "extra-10",
+      "example": "OTHER=1\n",
+      "env": "OTHER=1\nCACHE_TTL=x\n",
+      "expectedCodes": [
+        "extra-key"
+      ]
+    },
+    {
+      "id": "empty-10",
+      "example": "CACHE_TTL=x\n",
+      "env": "CACHE_TTL=\n",
+      "expectedCodes": [
+        "empty-value"
+      ]
+    },
+    {
+      "id": "placeholder-1",
+      "example": "API_KEY=your-api-key-here\n",
+      "env": "API_KEY=changeme\n",
+      "expectedCodes": [
+        "placeholder-value"
+      ]
+    },
+    {
+      "id": "placeholder-2",
+      "example": "API_KEY=your-api-key-here\n",
+      "env": "API_KEY=your-api-key-here\n",
+      "expectedCodes": [
+        "placeholder-value"
+      ]
+    },
+    {
+      "id": "placeholder-3",
+      "example": "API_KEY=your-api-key-here\n",
+      "env": "API_KEY=<insert-key>\n",
+      "expectedCodes": [
+        "placeholder-value"
+      ]
+    },
+    {
+      "id": "placeholder-4",
+      "example": "API_KEY=your-api-key-here\n",
+      "env": "API_KEY=[your-key]\n",
+      "expectedCodes": [
+        "placeholder-value"
+      ]
+    },
+    {
+      "id": "placeholder-5",
+      "example": "API_KEY=your-api-key-here\n",
+      "env": "API_KEY={{API_KEY}}\n",
+      "expectedCodes": [
+        "placeholder-value"
+      ]
+    },
+    {
+      "id": "placeholder-6",
+      "example": "API_KEY=your-api-key-here\n",
+      "env": "API_KEY=${API_KEY}\n",
+      "expectedCodes": [
+        "placeholder-value"
+      ]
+    },
+    {
+      "id": "placeholder-7",
+      "example": "API_KEY=your-api-key-here\n",
+      "env": "API_KEY=xxxxxxxx\n",
+      "expectedCodes": [
+        "placeholder-value"
+      ]
+    },
+    {
+      "id": "placeholder-8",
+      "example": "API_KEY=your-api-key-here\n",
+      "env": "API_KEY=replace-me\n",
+      "expectedCodes": [
+        "placeholder-value"
+      ]
+    },
+    {
+      "id": "placeholder-9",
+      "example": "API_KEY=your-api-key-here\n",
+      "env": "API_KEY=todo\n",
+      "expectedCodes": [
+        "placeholder-value"
+      ]
+    },
+    {
+      "id": "placeholder-10",
+      "example": "API_KEY=your-api-key-here\n",
+      "env": "API_KEY=sk-xxxx\n",
+      "expectedCodes": [
+        "placeholder-value"
+      ]
+    },
+    {
+      "id": "invalid-type-1",
+      "example": "PORT=3000\n",
+      "env": "PORT=eighty\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-2",
+      "example": "PORT=3000\n",
+      "env": "PORT=70000\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-3",
+      "example": "PORT=3000\n",
+      "env": "PORT=0\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-4",
+      "example": "FEATURE_ENABLED=false\n",
+      "env": "FEATURE_ENABLED=maybe\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-5",
+      "example": "MAX_WORKERS=4\n",
+      "env": "MAX_WORKERS=1.5\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-6",
+      "example": "TIMEOUT_MS=500\n",
+      "env": "TIMEOUT_MS=soon\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-7",
+      "example": "ADMIN_EMAIL=a@example.com\n",
+      "env": "ADMIN_EMAIL=nope\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-8",
+      "example": "# type: url\nDATABASE_URL=postgres://localhost/db\n",
+      "env": "DATABASE_URL=localhost:5432\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-9",
+      "example": "# type: enum(dev,prod)\nAPP_ENV=dev\n",
+      "env": "APP_ENV=qa\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-10",
+      "example": "# type: uuid\nTENANT_ID=550e8400-e29b-41d4-a716-446655440000\n",
+      "env": "TENANT_ID=not-a-uuid\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-11",
+      "example": "# type: semver\nMIN_VERSION=1.2.3\n",
+      "env": "MIN_VERSION=v1.2\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-12",
+      "example": "# type: number min=1 max=10\nRATIO=5\n",
+      "env": "RATIO=11\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-13",
+      "example": "# type: json\nFLAGS={}\n",
+      "env": "FLAGS={oops}\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-14",
+      "example": "DEBUG=false\n",
+      "env": "DEBUG=2\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "invalid-type-15",
+      "example": "WORKER_COUNT=2\n",
+      "env": "WORKER_COUNT=-x\n",
+      "expectedCodes": [
+        "invalid-type"
+      ]
+    },
+    {
+      "id": "duplicate-1",
+      "example": "PORT=3000\n",
+      "env": "PORT=3000\nPORT=4000\n",
+      "expectedCodes": [
+        "duplicate-key"
+      ]
+    },
+    {
+      "id": "duplicate-2",
+      "example": "PORT=3000\n",
+      "env": "PORT=3001\nPORT=4001\n",
+      "expectedCodes": [
+        "duplicate-key"
+      ]
+    },
+    {
+      "id": "duplicate-3",
+      "example": "PORT=3000\n",
+      "env": "PORT=3002\nPORT=4002\n",
+      "expectedCodes": [
+        "duplicate-key"
+      ]
+    },
+    {
+      "id": "duplicate-4",
+      "example": "PORT=3000\n",
+      "env": "PORT=3003\nPORT=4003\n",
+      "expectedCodes": [
+        "duplicate-key"
+      ]
+    },
+    {
+      "id": "duplicate-5",
+      "example": "PORT=3000\n",
+      "env": "PORT=3004\nPORT=4004\n",
+      "expectedCodes": [
+        "duplicate-key"
+      ]
+    },
+    {
+      "id": "duplicate-6",
+      "example": "PORT=3000\n",
+      "env": "PORT=3005\nPORT=4005\n",
+      "expectedCodes": [
+        "duplicate-key"
+      ]
+    },
+    {
+      "id": "invalid-line",
+      "example": "PORT=3000\n",
+      "env": "PORT 3000\n",
+      "expectedCodes": [
+        "invalid-line",
+        "missing-key"
+      ]
+    },
+    {
+      "id": "invalid-key",
+      "example": "PORT=3000\n",
+      "env": "9PORT=3000\n",
+      "expectedCodes": [
+        "invalid-key",
+        "missing-key"
+      ]
+    },
+    {
+      "id": "unterminated",
+      "example": "NAME=app\n",
+      "env": "NAME=\"app\n",
+      "expectedCodes": [
+        "unterminated-quote"
+      ]
+    },
+    {
+      "id": "copied-secret",
+      "example": "API_KEY=local-shared-value-1\n",
+      "env": "API_KEY=local-shared-value-1\n",
+      "expectedCodes": [
+        "copied-example-secret",
+        "possible-secret-in-example"
+      ]
+    },
+    {
+      "id": "possible-secret",
+      "example": "API_KEY=some-dummy-value-9\n",
+      "env": "API_KEY=other-local-value-2\n",
+      "expectedCodes": [
+        "possible-secret-in-example"
+      ]
+    },
+    {
+      "id": "secret-url-password",
+      "example": "DATABASE_URL=postgres://app:hunter2pass@db.example.org/app\n",
+      "env": "DATABASE_URL=postgres://app:other@db.internal/app\n",
+      "expectedCodes": [
+        "secret-in-example"
+      ]
+    },
+    {
+      "id": "secret-jwt",
+      "example": "TOKEN=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.signaturepart\n",
+      "env": "TOKEN=local-token-value\n",
+      "expectedCodes": [
+        "secret-in-example"
+      ]
+    },
+    {
+      "id": "secret-private-key",
+      "example": "PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\n",
+      "env": "PRIVATE_KEY=local\n",
+      "expectedCodes": [
+        "secret-in-example"
+      ]
+    },
+    {
+      "id": "llm-1",
+      "example": "OPENAI_API_KEY=your-key-here\n",
+      "env": "OPENAI_API_KEY=sk-ant-aaaaaaaaaaaaaaaaaaaaaaaa\n",
+      "expectedCodes": [
+        "llm-key-wrong-provider"
+      ],
+      "llm": true
+    },
+    {
+      "id": "llm-2",
+      "example": "ANTHROPIC_API_KEY=your-key-here\n",
+      "env": "ANTHROPIC_API_KEY=sk-bbbbbbbbbbbbbbbbbbbbbbbb\n",
+      "expectedCodes": [
+        "llm-key-wrong-provider"
+      ],
+      "llm": true
+    },
+    {
+      "id": "llm-3",
+      "example": "OPENAI_API_KEY=your-key-here\n",
+      "env": "OPENAI_API_KEY=changeme\n",
+      "expectedCodes": [
+        "llm-key-placeholder",
+        "placeholder-value"
+      ],
+      "llm": true
+    },
+    {
+      "id": "llm-4",
+      "example": "OPENAI_MODEL=gpt-x\n",
+      "env": "OPENAI_MODEL=\n",
+      "expectedCodes": [
+        "empty-value",
+        "llm-model-missing",
+        "llm-no-provider-key"
+      ],
+      "llm": true
+    },
+    {
+      "id": "llm-5",
+      "example": "LLM_TEMPERATURE=0.7\n",
+      "env": "LLM_TEMPERATURE=3\n",
+      "expectedCodes": [
+        "llm-no-provider-key",
+        "llm-temperature"
+      ],
+      "llm": true
+    },
+    {
+      "id": "llm-6",
+      "example": "LLM_MAX_TOKENS=100\n",
+      "env": "LLM_MAX_TOKENS=0\n",
+      "expectedCodes": [
+        "llm-max-tokens",
+        "llm-no-provider-key"
+      ],
+      "llm": true
+    },
+    {
+      "id": "llm-7",
+      "example": "OPENAI_BASE_URL=https://api.example.com/v1\n",
+      "env": "OPENAI_BASE_URL=http://api.internal.example.org/v1\n",
+      "expectedCodes": [
+        "llm-base-url-insecure",
+        "llm-no-provider-key"
+      ],
+      "llm": true
+    },
+    {
+      "id": "llm-8",
+      "example": "OPENAI_BASE_URL=https://api.example.com/v1\n",
+      "env": "OPENAI_BASE_URL=not a url\n",
+      "expectedCodes": [
+        "invalid-type",
+        "llm-base-url",
+        "llm-no-provider-key"
+      ],
+      "llm": true
+    },
+    {
+      "id": "llm-9",
+      "example": "GROQ_API_KEY=your-key-here\n",
+      "env": "GROQ_API_KEY=gsk_cccccccccccccccccccccccc\n",
+      "expectedCodes": [],
+      "llm": true
+    },
+    {
+      "id": "llm-10",
+      "example": "OPENAI_API_KEY=your-key-here\nOPENAI_MODEL=gpt-x\n",
+      "env": "OPENAI_API_KEY=sk-proj-dddddddddddddddddddddddd\nOPENAI_MODEL=gpt-x\n",
+      "expectedCodes": [],
+      "llm": true
+    },
+    {
+      "id": "undocumented-1",
+      "example": "PORT=3000\n",
+      "env": "PORT=3000\n",
+      "expectedCodes": [
+        "undocumented-reference"
+      ],
+      "referencedKeys": [
+        "PORT",
+        "STRIPE_SECRET_KEY"
+      ]
+    },
+    {
+      "id": "documented-1",
+      "example": "PORT=3000\nSTRIPE_SECRET_KEY=your-value-here\n",
+      "env": "PORT=3000\nSTRIPE_SECRET_KEY=local-value\n",
+      "expectedCodes": [],
+      "referencedKeys": [
+        "PORT",
+        "STRIPE_SECRET_KEY"
+      ]
+    },
+    {
+      "id": "undocumented-2",
+      "example": "PORT=3000\n",
+      "env": "PORT=3000\n",
+      "expectedCodes": [
+        "undocumented-reference"
+      ],
+      "referencedKeys": [
+        "PORT",
+        "SENDGRID_API_KEY"
+      ]
+    },
+    {
+      "id": "documented-2",
+      "example": "PORT=3000\nSENDGRID_API_KEY=your-value-here\n",
+      "env": "PORT=3000\nSENDGRID_API_KEY=local-value\n",
+      "expectedCodes": [],
+      "referencedKeys": [
+        "PORT",
+        "SENDGRID_API_KEY"
+      ]
+    },
+    {
+      "id": "undocumented-3",
+      "example": "PORT=3000\n",
+      "env": "PORT=3000\n",
+      "expectedCodes": [
+        "undocumented-reference"
+      ],
+      "referencedKeys": [
+        "PORT",
+        "FEATURE_FLAG_URL"
+      ]
+    },
+    {
+      "id": "documented-3",
+      "example": "PORT=3000\nFEATURE_FLAG_URL=your-value-here\n",
+      "env": "PORT=3000\nFEATURE_FLAG_URL=https://flags.internal.example.org\n",
+      "expectedCodes": [],
+      "referencedKeys": [
+        "PORT",
+        "FEATURE_FLAG_URL"
+      ]
+    },
+    {
+      "id": "undocumented-4",
+      "example": "PORT=3000\n",
+      "env": "PORT=3000\n",
+      "expectedCodes": [
+        "undocumented-reference"
+      ],
+      "referencedKeys": [
+        "PORT",
+        "S3_BUCKET"
+      ]
+    },
+    {
+      "id": "documented-4",
+      "example": "PORT=3000\nS3_BUCKET=your-value-here\n",
+      "env": "PORT=3000\nS3_BUCKET=local-value\n",
+      "expectedCodes": [],
+      "referencedKeys": [
+        "PORT",
+        "S3_BUCKET"
+      ]
+    },
+    {
+      "id": "undocumented-5",
+      "example": "PORT=3000\n",
+      "env": "PORT=3000\n",
+      "expectedCodes": [
+        "undocumented-reference"
+      ],
+      "referencedKeys": [
+        "PORT",
+        "JWT_SECRET"
+      ]
+    },
+    {
+      "id": "documented-5",
+      "example": "PORT=3000\nJWT_SECRET=your-value-here\n",
+      "env": "PORT=3000\nJWT_SECRET=local-value\n",
+      "expectedCodes": [],
+      "referencedKeys": [
+        "PORT",
+        "JWT_SECRET"
+      ]
+    },
+    {
+      "id": "undocumented-6",
+      "example": "PORT=3000\n",
+      "env": "PORT=3000\n",
+      "expectedCodes": [
+        "undocumented-reference"
+      ],
+      "referencedKeys": [
+        "PORT",
+        "SMTP_PASSWORD"
+      ]
+    },
+    {
+      "id": "documented-6",
+      "example": "PORT=3000\nSMTP_PASSWORD=your-value-here\n",
+      "env": "PORT=3000\nSMTP_PASSWORD=local-value\n",
+      "expectedCodes": [],
+      "referencedKeys": [
+        "PORT",
+        "SMTP_PASSWORD"
+      ]
+    },
+    {
+      "id": "unreferenced-1",
+      "example": "PORT=3000\nOLD_KEY=x\n",
+      "env": "PORT=3000\nOLD_KEY=y\n",
+      "expectedCodes": [
+        "unreferenced-template-key"
+      ],
+      "referencedKeys": [
+        "PORT"
+      ],
+      "warnUnreferenced": true
+    },
+    {
+      "id": "unreferenced-off",
+      "example": "PORT=3000\nOLD_KEY=x\n",
+      "env": "PORT=3000\nOLD_KEY=y\n",
+      "expectedCodes": [],
+      "referencedKeys": [
+        "PORT"
+      ]
+    },
+    {
+      "id": "multi-issue",
+      "example": "PORT=3000\nAPI_KEY=your-key-here\nAPP_ENV=dev\n",
+      "env": "PORT=eighty\nEXTRA=1\n",
+      "expectedCodes": [
+        "extra-key",
+        "invalid-type",
+        "missing-key",
+        "missing-key"
+      ]
+    },
+    {
+      "id": "clean-multi",
+      "example": "PORT=3000\nHOST=localhost\nDEBUG=false\n",
+      "env": "PORT=8080\nHOST=example.org\nDEBUG=true\n",
+      "expectedCodes": []
+    }
+  ]
+}
