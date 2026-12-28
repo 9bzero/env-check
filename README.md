@@ -1,9 +1,9 @@
-# Will this .env actually boot the app?
+# env-check
 
 [![CI](https://github.com/9bzero/env-check/actions/workflows/ci.yml/badge.svg)](https://github.com/9bzero/env-check/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/9bzero/env-check)](https://github.com/9bzero/env-check/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Node >=18](https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg)](package.json)
 
 **Validate `.env` against `.env.example` — and against the keys your
-code actually reads — before the app crashes at 3 a.m. because
+code actually reads — before startup fails because
 `PORT=eighty` or a fresh checkout never heard of `STRIPE_SECRET_KEY`.**
 
 - **Template as contract:** missing, extra, empty, duplicate and
@@ -18,7 +18,7 @@ code actually reads — before the app crashes at 3 a.m. because
 - **Local-first:** zero dependencies, no network calls, Node ≥ 18.
   CLI with CI exit codes and GitHub Actions annotations, plus a library.
 
-## 10-second demo
+## Try it
 
 ```bash
 git clone https://github.com/9bzero/env-check.git
@@ -33,7 +33,7 @@ npm run benchmark  # labeled corpus, see below
 Not published to npm yet, so clone-and-run is the supported install
 path; do not assume an `npx env-check` package is this project.
 
-## Evidence, not adjectives
+## Benchmark
 
 | Check | Published result |
 | --- | ---: |
@@ -235,7 +235,7 @@ if (!result.ok) {
 `formatGitHubAnnotations` and `exitCodeFor` are also exported, with
 TypeScript declarations included.
 
-## FAQ
+## Questions
 
 **Does a clean run mean the app will boot?** No. It means `.env`
 matches the documented contract, types look right, and scanned code
@@ -255,7 +255,7 @@ and code reading keys the template never documented.
 obviously fake (`your-key-here`) and the warning goes away. If it was
 ever a real credential, rotate it — deleting the line is not enough.
 
-## Honest limits
+## Limitations
 
 - Parsing follows dotenv conventions (`export` prefix, quotes, inline
   comments, multi-line double-quoted values, last duplicate wins) but
@@ -285,10 +285,7 @@ MIT
 
 ## Related tools
 
-Part of a small local-first toolkit for Arabic AI workflows:
-
 - [arabic-prompt-check](https://github.com/9bzero/arabic-prompt-check) — lint Arabic prompts before they reach a model.
 - [ai-output-validator](https://github.com/9bzero/ai-output-validator) — validate structured model output and flag leaks.
 - [rag-eval-lite](https://github.com/9bzero/rag-eval-lite) — measure retrieval quality locally.
 - [rtl-check](https://github.com/9bzero/rtl-check) — catch Arabic/BiDi and RTL CSS problems.
-- [env-check](https://github.com/9bzero/env-check) — validate environment and LLM configuration safely.
